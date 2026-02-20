@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG Insurance Chatbot — Workflow</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #060D1A;
+    font-family: 'Space Grotesk', sans-serif;
+    color: #E8F4FD;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,180,216,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,180,216,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  .title-section {
+    text-align: center;
+    margin-bottom: 50px;
+    animation: fadeDown 0.8s ease both;
+  }
+
+  .badge {
+    display: inline-block;
+    background: rgba(0,180,216,0.15);
+    border: 1px solid rgba(0,180,216,0.4);
+    color: #00B4D8;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    padding: 5px 14px;
+    border-radius: 2px;
+    margin-bottom: 16px;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    font-size: clamp(22px, 4vw, 36px);
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.2;
+    margin-bottom: 10px;
+  }
+
+  h1 span { color: #00B4D8; }
+
+  .subtitle {
+    font-size: 14px;
+    color: #6B8FA8;
+    font-weight: 300;
+  }
+
+  /* ── WORKFLOW CONTAINER ── */
+  .workflow {
+    width: 100%;
+    max-width: 1100px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  /* ── ROW ── */
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .row:nth-child(1) { animation-delay: 0.1s; }
+  .row:nth-child(2) { animation-delay: 0.25s; }
+  .row:nth-child(3) { animation-delay: 0.4s; }
+  .row:nth-child(4) { animation-delay: 0.55s; }
+  .row:nth-child(5) { animation-delay: 0.7s; }
+
+  /* ── NODE ── */
+  .node {
+    flex: 1;
+    position: relative;
+    background: #0D1B2A;
+    border: 1px solid #1E3A52;
+    border-radius: 8px;
+    padding: 18px 20px;
+    transition: all 0.3s ease;
+    cursor: default;
+  }
+
+  .node:hover {
+    border-color: var(--accent, #00B4D8);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px var(--accent, #00B4D8);
+  }
+
+  .node:hover .node-glow {
+    opacity: 1;
+  }
+
+  .node-glow {
+    position: absolute;
+    inset: 0;
+    border-radius: 8px;
+    background: radial-gradient(ellipse at 50% 0%, var(--accent, #00B4D8) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    filter: blur(8px);
+  }
+
+  .node-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: rgba(0,180,216,0.12);
+    border: 1px solid rgba(0,180,216,0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    margin-bottom: 10px;
+    transition: background 0.3s;
+  }
+
+  .node:hover .node-icon {
+    background: rgba(0,180,216,0.22);
+  }
+
+  .node-label {
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent, #00B4D8);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 4px;
+  }
+
+  .node-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #E8F4FD;
+    margin-bottom: 6px;
+    line-height: 1.3;
+  }
+
+  .node-desc {
+    font-size: 12px;
+    color: #4A7490;
+    line-height: 1.5;
+    font-weight: 300;
+  }
+
+  .node-tag {
+    display: inline-block;
+    margin-top: 8px;
+    background: rgba(0,180,216,0.08);
+    border: 1px solid rgba(0,180,216,0.2);
+    color: #00B4D8;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 2px;
+  }
+
+  /* Color variants */
+  .node.teal   { --accent: #00B4D8; }
+  .node.blue   { --accent: #3B82F6; }
+  .node.purple { --accent: #A855F7; }
+  .node.green  { --accent: #10B981; }
+  .node.orange { --accent: #F59E0B; }
+  .node.red    { --accent: #EF4444; }
+
+  .node.teal   .node-icon { background: rgba(0,180,216,0.12); border-color: rgba(0,180,216,0.25); }
+  .node.blue   .node-icon { background: rgba(59,130,246,0.12); border-color: rgba(59,130,246,0.25); }
+  .node.purple .node-icon { background: rgba(168,85,247,0.12); border-color: rgba(168,85,247,0.25); }
+  .node.green  .node-icon { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.25); }
+  .node.orange .node-icon { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.25); }
+  .node.red    .node-icon { background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.25); }
+
+  .node.teal   .node-label { color: #00B4D8; }
+  .node.blue   .node-label { color: #60A5FA; }
+  .node.purple .node-label { color: #C084FC; }
+  .node.green  .node-label { color: #34D399; }
+  .node.orange .node-label { color: #FCD34D; }
+  .node.red    .node-label { color: #F87171; }
+
+  .node.teal   .node-tag { background: rgba(0,180,216,0.08); border-color: rgba(0,180,216,0.2); color: #00B4D8; }
+  .node.blue   .node-tag { background: rgba(59,130,246,0.08); border-color: rgba(59,130,246,0.2); color: #60A5FA; }
+  .node.purple .node-tag { background: rgba(168,85,247,0.08); border-color: rgba(168,85,247,0.2); color: #C084FC; }
+  .node.green  .node-tag { background: rgba(16,185,129,0.08); border-color: rgba(16,185,129,0.2); color: #34D399; }
+  .node.orange .node-tag { background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.2); color: #FCD34D; }
+
+  /* ── ARROWS ── */
+  .arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  .arrow-line {
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(90deg, #1E3A52, #00B4D8, #1E3A52);
+    position: relative;
+    overflow: visible;
+  }
+
+  .arrow-line::after {
+    content: '';
+    position: absolute;
+    right: -1px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 0;
+    height: 0;
+    border-left: 8px solid #00B4D8;
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+  }
+
+  /* Animated pulse on arrow */
+  .arrow-pulse {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    background: #00B4D8;
+    border-radius: 50%;
+    top: 50%;
+    transform: translateY(-50%);
+    left: 0;
+    animation: movePulse 2s ease-in-out infinite;
+    box-shadow: 0 0 6px #00B4D8;
+  }
+
+  @keyframes movePulse {
+    0% { left: 0; opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 1; }
+    100% { left: calc(100% - 6px); opacity: 0; }
+  }
+
+  /* ── VERTICAL CONNECTOR ── */
+  .v-connector {
+    display: flex;
+    justify-content: center;
+    padding: 6px 0;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .v-line {
+    width: 2px;
+    height: 32px;
+    background: linear-gradient(180deg, #00B4D8, #1E3A52);
+    position: relative;
+  }
+
+  .v-line::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-top: 8px solid #00B4D8;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+  }
+
+  /* ── KNOWLEDGE BASE SECTION ── */
+  .kb-section {
+    width: 100%;
+    max-width: 1100px;
+    margin-top: 16px;
+    animation: fadeUp 0.6s ease 0.85s both;
+  }
+
+  .kb-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .kb-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: #4A7490;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+
+  .kb-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, #1E3A52, transparent);
+  }
+
+  .kb-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  .kb-card {
+    background: #080F1A;
+    border: 1px solid #152535;
+    border-radius: 6px;
+    padding: 14px 16px;
+    transition: all 0.25s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .kb-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, #10B981, #00B4D8);
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+
+  .kb-card:hover { border-color: #1E4A6A; transform: translateY(-2px); }
+  .kb-card:hover::before { opacity: 1; }
+
+  .kb-card-icon { font-size: 20px; margin-bottom: 8px; }
+  .kb-card-title { font-size: 12px; font-weight: 600; color: #B0D0E8; margin-bottom: 4px; }
+  .kb-card-stat { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #34D399; }
+
+  /* ── METRICS ROW ── */
+  .metrics {
+    width: 100%;
+    max-width: 1100px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-top: 16px;
+    animation: fadeUp 0.6s ease 1s both;
+  }
+
+  .metric-card {
+    background: #080F1A;
+    border: 1px solid #152535;
+    border-radius: 6px;
+    padding: 16px;
+    text-align: center;
+    transition: all 0.25s ease;
+  }
+
+  .metric-card:hover { border-color: #1E4A6A; transform: translateY(-2px); }
+
+  .metric-val {
+    font-size: 28px;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+    background: linear-gradient(135deg, #00B4D8, #10B981);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .metric-label { font-size: 11px; color: #4A7490; font-weight: 500; }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── SECTION DIVIDER ── */
+  .section-label {
+    width: 100%;
+    max-width: 1100px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 24px 0 12px;
+    animation: fadeUp 0.6s ease 0.75s both;
+  }
+
+  .section-label span {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: #2A4A62;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    white-space: nowrap;
+  }
+
+  .section-label-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, #1E3A52, transparent);
+  }
+</style>
+</head>
+<body>
+
+<div class="title-section">
+  <div class="badge">System Architecture</div>
+  <h1>RAG-Enhanced AI Chatbot <span>Workflow</span></h1>
+  <p class="subtitle">End-to-end pipeline for intelligent insurance question answering</p>
+</div>
+
+<!-- ROW 1: User → Model 1 → Embedding → Vector DB -->
+<div class="workflow">
+
+  <div class="row">
+
+    <!-- Node: User Query -->
+    <div class="node teal">
+      <div class="node-glow"></div>
+      <div class="node-icon">💬</div>
+      <div class="node-label">Step 01</div>
+      <div class="node-title">User Query</div>
+      <div class="node-desc">Customer submits an insurance question via the chat interface</div>
+      <div class="node-tag">Chat Interface</div>
+    </div>
+
+    <div class="arrow">
+      <div class="arrow-line"><div class="arrow-pulse"></div></div>
+    </div>
+
+    <!-- Node: Model 1 -->
+    <div class="node blue">
+      <div class="node-glow"></div>
+      <div class="node-icon">🧠</div>
+      <div class="node-label">Step 02</div>
+      <div class="node-title">Intent Parsing</div>
+      <div class="node-desc">LLaMA3-8B Instruct model analyzes user intent using conversation history</div>
+      <div class="node-tag">LLaMA3.1-8B-Instruct-Q8</div>
+    </div>
+
+    <div class="arrow">
+      <div class="arrow-line"><div class="arrow-pulse" style="animation-delay:0.3s"></div></div>
+    </div>
+
+    <!-- Node: Embedding -->
+    <div class="node purple">
+      <div class="node-glow"></div>
+      <div class="node-icon">🔢</div>
+      <div class="node-label">Step 03</div>
+      <div class="node-title">Vectorization</div>
+      <div class="node-desc">Query is converted into embedding vectors for semantic similarity search</div>
+      <div class="node-tag">Embedding Model</div>
+    </div>
+
+    <div class="arrow">
+      <div class="arrow-line"><div class="arrow-pulse" style="animation-delay:0.6s"></div></div>
+    </div>
+
+    <!-- Node: Supabase -->
+    <div class="node green">
+      <div class="node-glow"></div>
+      <div class="node-icon">🗄️</div>
+      <div class="node-label">Step 04</div>
+      <div class="node-title">Vector Retrieval</div>
+      <div class="node-desc">Top-5 most relevant documents retrieved from Supabase vector database</div>
+      <div class="node-tag">Supabase · Top-K = 5</div>
+    </div>
+
+  </div>
+
+  <!-- Vertical connector aligned to last node -->
+  <div style="display:flex; justify-content:flex-end; padding-right: calc(0% + 0px);">
+    <div class="v-line" style="margin-right: calc(12.5% - 1px);"></div>
+  </div>
+
+  <!-- ROW 2: Response ← Model 2 ← Retrieved Docs (right to left) -->
+  <div class="row" style="flex-direction: row-reverse;">
+
+    <!-- Node: User Answer -->
+    <div class="node teal">
+      <div class="node-glow"></div>
+      <div class="node-icon">✅</div>
+      <div class="node-label">Step 06</div>
+      <div class="node-title">Final Answer</div>
+      <div class="node-desc">Accurate, context-aware response returned to the user in natural language</div>
+      <div class="node-tag">Natural Language Output</div>
+    </div>
+
+    <div class="arrow" style="transform: rotate(180deg);">
+      <div class="arrow-line"><div class="arrow-pulse" style="animation-delay:1.2s"></div></div>
+    </div>
+
+    <!-- Node: Model 2 -->
+    <div class="node orange">
+      <div class="node-glow"></div>
+      <div class="node-icon">✍️</div>
+      <div class="node-label">Step 05</div>
+      <div class="node-title">Response Generation</div>
+      <div class="node-desc">LLaMA3-8B Text model generates fluent answer using retrieved docs + user input</div>
+      <div class="node-tag">LLaMA3.1-8B-Text-Q8</div>
+    </div>
+
+    <div class="arrow" style="transform: rotate(180deg);">
+      <div class="arrow-line"><div class="arrow-pulse" style="animation-delay:0.9s"></div></div>
+    </div>
+
+    <!-- Node: Context Merge -->
+    <div class="node green">
+      <div class="node-glow"></div>
+      <div class="node-icon">🔗</div>
+      <div class="node-label">Step 04b</div>
+      <div class="node-title">Context Merging</div>
+      <div class="node-desc">Retrieved insurance documents are merged with the original user query as context</div>
+      <div class="node-tag">Retrieval-Augmented Context</div>
+    </div>
+
+    <!-- spacer for alignment -->
+    <div style="flex:1"></div>
+
+  </div>
+
+</div>
+
+<!-- Knowledge Base Section -->
+<div class="section-label">
+  <span>Knowledge Base — Data Sources</span>
+  <div class="section-label-line"></div>
+</div>
+
+<div class="kb-section">
+  <div class="kb-grid">
+    <div class="kb-card">
+      <div class="kb-card-icon">📘</div>
+      <div class="kb-card-title">Life Insurance Product Q&A Handbook</div>
+      <div class="kb-card-stat">Core product knowledge</div>
+    </div>
+    <div class="kb-card">
+      <div class="kb-card-icon">⚖️</div>
+      <div class="kb-card-title">Underwriting & Claims Knowledge Base</div>
+      <div class="kb-card-stat">Risk assessment rules</div>
+    </div>
+    <div class="kb-card">
+      <div class="kb-card-icon">🏢</div>
+      <div class="kb-card-title">Life Insurance Operations Knowledge</div>
+      <div class="kb-card-stat">Operational procedures</div>
+    </div>
+    <div class="kb-card">
+      <div class="kb-card-icon">📋</div>
+      <div class="kb-card-title">Basic Insurance Questions Compilation</div>
+      <div class="kb-card-stat">Foundational principles</div>
+    </div>
+  </div>
+</div>
+
+<!-- Chunking config -->
+<div class="section-label" style="animation-delay:1.05s">
+  <span>Chunking Configuration</span>
+  <div class="section-label-line"></div>
+</div>
+
+<div class="metrics">
+  <div class="metric-card">
+    <div class="metric-val">1,300</div>
+    <div class="metric-label">Total Questions</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-val">220K</div>
+    <div class="metric-label">Chinese Characters</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-val">700</div>
+    <div class="metric-label">Chunk Size</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-val">180</div>
+    <div class="metric-label">Chunk Overlap</div>
+  </div>
+</div>
+
+</body>
+</html>
